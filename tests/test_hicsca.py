@@ -419,3 +419,57 @@ def test_excluded_loci_unassigned(computed_results):
                 n_excluded += excluded.sum()
                 assert np.all(result['assigned_AB_compartment'][excluded] == 0)
     assert n_excluded > 0
+
+
+@pytest.mark.parametrize("score, expected", [
+    (1.7499, 'Low'),
+    (1.75, 'High'),
+    (2.5, 'High'),
+    (3.1499, 'High'),
+    (3.15, 'Low'),
+    (3.20, 'Low'),
+    (float('nan'), 'Low'),
+])
+def test_inter_AB_confidence_boundaries(score, expected):
+    """High confidence is 1.75 <= score < 3.15 (lower bound inclusive, upper exclusive)."""
+    from hicsca.formats import classify_inter_AB_confidence
+
+    assert classify_inter_AB_confidence(score) == expected
+
+
+def test_inter_AB_confidence_custom_cutoffs():
+    """Custom cutoffs replace the defaults; lower inclusive, upper exclusive."""
+    from hicsca.formats import classify_inter_AB_confidence
+
+    assert classify_inter_AB_confidence(1.5, lower=1.5, upper=2.0) == 'High'
+    assert classify_inter_AB_confidence(2.0, lower=1.5, upper=2.0) == 'Low'
+    assert classify_inter_AB_confidence(2.5, lower=1.5, upper=2.0) == 'Low'
+    assert classify_inter_AB_confidence(1.6) == 'Low'
+
+
+def test_excel_summary_lists_failed_chromosomes(tmp_path):
+    """The summary sheet lists every chromosome, including failed ones after the last success."""
+    import pandas as pd
+    from hicsca.formats import generate_excel_file
+
+    resolution = 100000
+    results = {resolution: {
+        'chr1': {'Success': True, 'unmodified_inter_AB_score': 2.0,
+                 'assigned_AB_compartment': np.array([0.5, -0.5, 0.0])},
+        'chr2': {'Success': False},
+    }}
+    chr_names = ['chr1', 'chr2', 'chr3']  # chr3 has no result at all
+    chr_length_dict = {'chr1': 250000, 'chr2': 250000, 'chr3': 250000}
+
+    out_path = tmp_path / "summary.xlsx"
+    generate_excel_file(resolution, str(out_path), results_dict=results,
+                        chr_names=chr_names, chr_length_dict=chr_length_dict)
+
+    sheets = pd.read_excel(out_path, sheet_name=None, keep_default_na=False)
+    assert list(sheets) == ['Inter-AB Scores', 'chr1']
+
+    summary = sheets['Inter-AB Scores']
+    assert list(summary['Chromosome']) == chr_names
+    assert list(summary['Inter-AB Score']) == [2.0, 'N/A', 'N/A']
+    assert list(summary['Confidence']) == ['High', 'N/A', 'N/A']
+    assert list(sheets['chr1']['Compartment']) == ['A', 'B', '']

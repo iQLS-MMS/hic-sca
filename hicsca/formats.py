@@ -495,6 +495,27 @@ def export_compartments_to_dict(results_dict: Dict,
     return exported
 
 
+def classify_inter_AB_confidence(score: float, lower: float = 1.75, upper: float = 3.15) -> str:
+    """
+    Classify an unmodified inter-AB score as "High" or "Low" confidence.
+
+    Parameters
+    ----------
+    score : float
+        Unmodified inter-AB score
+    lower : float, optional
+        Lower cutoff, inclusive (default: 1.75)
+    upper : float, optional
+        Upper cutoff, exclusive (default: 3.15)
+
+    Returns
+    -------
+    str
+        "High" if lower <= score < upper, else "Low" (including NaN)
+    """
+    return 'High' if lower <= score < upper else 'Low'
+
+
 def generate_excel_file(resolution: int,
                         output_path: str,
                         hicsca_inst=None,
@@ -545,7 +566,7 @@ def generate_excel_file(resolution: int,
     - Summary sheet "Inter-AB Scores" with columns:
       - Chromosome, Inter-AB Score, Confidence
       - Inter-AB Score: Numeric value or "N/A" if processing failed
-      - Confidence: "High Confidence" if 1.75 ≤ score ≤ 3.20, else "Low Confidence"
+      - Confidence: "High" if 1.75 ≤ score < 3.15, else "Low" ("N/A" if processing failed)
 
     Examples
     --------
@@ -597,53 +618,48 @@ def generate_excel_file(resolution: int,
             f"No results available for resolution: {resolution} bp."
         )
 
+    # Collect the summary for all chromosomes first, so that failed chromosomes are listed too
+    summary_chr_names = []
+    summary_scores = []
+    summary_confidence = []
+    successful_results = {}
+
+    for chr_name in chr_names:
+        # Get result for this chromosome
+        result = None
+        if dataset_id is None:
+            if resolution in results_dict and chr_name in results_dict[resolution]:
+                result = results_dict[resolution][chr_name]
+        else:
+            if (dataset_id in results_dict and
+                resolution in results_dict[dataset_id] and
+                chr_name in results_dict[dataset_id][resolution]):
+                result = results_dict[dataset_id][resolution][chr_name]
+
+        summary_chr_names.append(chr_name)
+        if result is not None and result.get('Success', False):
+            score = result['unmodified_inter_AB_score']
+            summary_scores.append(score)
+
+            # Classify confidence based on score range
+            summary_confidence.append(classify_inter_AB_confidence(score))
+            successful_results[chr_name] = result
+        else:
+            summary_scores.append('N/A')
+            summary_confidence.append('N/A')
+
     # Create Excel writer
     with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
-        # Lists for summary sheet
-        summary_chr_names = []
-        summary_scores = []
-        summary_confidence = []
+        # Summary sheet with Inter-AB scores and confidence classification (first sheet)
+        summary_df = pd.DataFrame({
+            'Chromosome': summary_chr_names,
+            'Inter-AB Score': summary_scores,
+            'Confidence': summary_confidence
+        })
+        summary_df.to_excel(writer, sheet_name='Inter-AB Scores', index=False)
 
-        for chr_name in chr_names:
-            # Get result for this chromosome
-            result = None
-            if dataset_id is None:
-                if resolution in results_dict and chr_name in results_dict[resolution]:
-                    result = results_dict[resolution][chr_name]
-            else:
-                if (dataset_id in results_dict and
-                    resolution in results_dict[dataset_id] and
-                    chr_name in results_dict[dataset_id][resolution]):
-                    result = results_dict[dataset_id][resolution][chr_name]
-
-            # Collect data for summary sheet (for all chromosomes)
-            summary_chr_names.append(chr_name)
-            if result is not None and result.get('Success', False):
-                score = result['unmodified_inter_AB_score']
-                summary_scores.append(score)
-
-                # Classify confidence based on score range
-                if 1.75 <= score <= 3.20:
-                    summary_confidence.append('High')
-                else:
-                    summary_confidence.append('Low')
-            else:
-                summary_scores.append('N/A')
-                summary_confidence.append('N/A')
-
-            # Skip compartment sheet if result is missing or processing failed
-            if result is None or not result.get('Success', False):
-                continue
-
-            # Create summary sheet with Inter-AB scores and confidence classification
-            if summary_chr_names:  # Only if we have data
-                summary_df = pd.DataFrame({
-                    'Chromosome': summary_chr_names,
-                    'Inter-AB Score': summary_scores,
-                    'Confidence': summary_confidence
-                })
-                summary_df.to_excel(writer, sheet_name='Inter-AB Scores', index=False)
-
+        # One compartment sheet per successfully processed chromosome
+        for chr_name, result in successful_results.items():
             compartment_values = result['assigned_AB_compartment']
             chr_length = chr_length_dict[chr_name]
             num_bins = int(np.ceil(chr_length / resolution))

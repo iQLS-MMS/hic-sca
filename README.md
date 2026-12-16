@@ -17,6 +17,7 @@ A Python package for assigning A-B compartments from Hi-C (chromosome conformati
   - [Install from PyPI](#install-from-pypi)
   - [Requirements](#requirements)
   - [Dependencies](#dependencies)
+  - [Installation Troubleshooting](#installation-troubleshooting)
   - [Sample/Test Data](#sample-test-data)
 - [Demo](#demo)
 - [Testing](#testing)
@@ -54,65 +55,60 @@ A Python package for assigning A-B compartments from Hi-C (chromosome conformati
 **Supported platforms:**
 - Linux (x86_64)
 - macOS
-- Windows 11 via WSL/WSL2
+- Windows 11 (x86_64; native or via WSL2)
 
 **Tested environments:**
 | OS | Version | Architecture |
 |---|---|---|
+| Windows | 11 | x86_64 |
 | Ubuntu (WSL2) | 22.04 | x86_64 |
-| macOS | 15 (Sequoia) | M2 |
+| macOS | 27 | M5 |
 | CentOS | 7.9 | x86_64 |
 
 ## Installation<a id="installation"></a>
 There are two ways to install HiC-SCA: from [source](#install-from-source) or from [PyPI](#install-from-pypi).
 
-**Note:** Installation of HiC-SCA takes a few minutes but could take a lot longer if running on older Linux distros which requires compiling dependencies.
+**Note:** Installation of HiC-SCA takes a few minutes. If `pip install` fails, for example on older Linux distributions, see [Installation Troubleshooting](#installation-troubleshooting).
 
 **Note:** Sample/test Hi-C data must be downloaded separately from [figshare](https://figshare.com/s/7a857f697923bf1b50d6). See [Sample/Test Data](#sample-test-data) section for details. Also the reference **examples** folder for comparison in the [Demo](#demo) section can only be obtained by installing from source
 
 ### Install from Source<a id="install-from-source"></a>
 
-1. Check [Miniforge GitHub page](https://github.com/conda-forge/miniforge) for instructions on how to install Miniforge
+1. Install micromamba by following the [micromamba installation instructions](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html)
 
 2. Create a new environment:
 ```bash
-mamba create -n hicsca python git
+micromamba create -n hicsca -c conda-forge python=3.14 git
 ```
 
 3. Activate environment:
 ```bash
-mamba activate hicsca
+micromamba activate hicsca
 ```
 
-4. Clone repositories:
+4. Clone repository:
 ```bash
-git clone https://github.com/iQLS-MMS/h5typer.git
 git clone https://github.com/iQLS-MMS/hic-sca.git
 ```
 
 5. Install:
 ```bash
-# Install h5typer first (required dependency)
-cd h5typer
-pip install .
-
-# Install HiC-SCA
-cd ../hic-sca
+cd hic-sca
 pip install .
 ```
 
 ### Install from PyPI<a id="install-from-pypi"></a>
 
-1. Check [Miniforge GitHub page](https://github.com/conda-forge/miniforge) for instructions on how to install Miniforge
+1. Install micromamba by following the [micromamba installation instructions](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html)
 
 2. Create a new environment:
 ```bash
-mamba create -n hicsca python
+micromamba create -n hicsca -c conda-forge python=3.14
 ```
 
 3. Activate environment:
 ```bash
-mamba activate hicsca
+micromamba activate hicsca
 ```
 
 4. Install HiC-SCA:
@@ -122,7 +118,7 @@ pip install hic-sca
 
 ### Requirements<a id="requirements"></a>
 
-- Python >= 3.10
+- Python 3.10 to 3.14. Newer Python versions are not yet supported because some dependencies do not provide prebuilt packages for them.
 - pip >= 21.0
 
 ### Dependencies<a id="dependencies"></a>
@@ -132,10 +128,31 @@ The package automatically installs:
 - numpy >= 1.19.0 (numerical computations)
 - scipy >= 1.15.0 (sparse matrices, eigendecomposition)
 - h5py >= 3.0.0 (HDF5 I/O)
-- pandas >= 1.0.0 (Excel export)
+- pandas >= 1.3.0 (Excel export)
 - openpyxl >= 3.0.0 (Excel I/O)
 - matplotlib >= 3.0.0 (plotting)
-- h5typer >= 0.1.0 (HDF5 type mapping)
+- h5typer >= 1.1 (HDF5 type mapping)
+
+### Installation Troubleshooting<a id="installation-troubleshooting"></a>
+
+**`pip install` fails while building a dependency**
+
+HiC-SCA's dependencies are normally downloaded as prebuilt packages. On some systems no prebuilt package is available, and pip tries to compile the dependency from source, which usually fails. This happens on older Linux distributions (glibc older than 2.28, for example CentOS 7) and on macOS older than 14. In that case, install the dependencies with micromamba (Linux and macOS):
+
+1. Remove the environment from the failed attempt:
+```bash
+micromamba deactivate
+micromamba env remove -n hicsca
+```
+
+2. Create a new environment with the dependencies included:
+```bash
+micromamba create -n hicsca -c conda-forge -c bioconda python=3.13 git numpy scipy h5py pandas matplotlib-base openpyxl hictkpy
+```
+
+3. Activate the environment and continue from the "Clone repository" step of [Install from Source](#install-from-source), or the "Install HiC-SCA" step of [Install from PyPI](#install-from-pypi).
+
+This route is not available on Windows, because the conda package of hictkpy is built only for Linux and macOS.
 
 ### Sample/Test Data<a id="sample-test-data"></a>
 
@@ -345,7 +362,7 @@ One file per resolution with:
 - **Summary worksheet "Inter-AB Scores"** containing:
   - `Chromosome`: Chromosome name
   - `Inter-AB Score`: Quality metric (numeric value or "N/A" if processing failed)
-  - `Confidence`: "High" if 1.75 ≤ score ≤ 3.20, else "Low"
+  - `Confidence`: "High" if 1.75 ≤ score < 3.15, else "Low"
 
 #### 3. BED Files (optional, with `--bed`)<a id="3-bed-files-optional-with---bed"></a>
 **Filename:** `{prefix}_{resolution}bp.bed`

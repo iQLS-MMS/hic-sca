@@ -19,10 +19,10 @@ pytest tests/
 
 ```bash
 # Only data availability tests
-pytest tests/test_hic_sca.py::TestDataAvailability
+pytest tests/test_hicsca.py::TestDataAvailability
 
 # Only structure tests
-pytest tests/test_hic_sca.py::TestResultStructure
+pytest tests/test_hicsca.py::TestResultStructure
 ```
 
 ### Run with Verbose Output
@@ -36,7 +36,7 @@ pytest tests/ -v
 ### Test Files
 
 - `conftest.py` - Pytest fixtures and configuration
-- `test_hic_sca.py` - Main test suite
+- `test_hicsca.py` - Main test suite
 - `test_data/` - Directory for test data files
 
 ### Test Classes

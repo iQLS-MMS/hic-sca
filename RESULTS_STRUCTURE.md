@@ -56,7 +56,7 @@ Each `result_dict` contains the following fields:
 ### Accessing Basic Results
 
 ```python
-from hic_sca import HiCSCA
+from hicsca import HiCSCA
 
 # Initialize and run pipeline
 hicsca = HiCSCA("data/sample.hic", resolutions=[100000])
@@ -152,28 +152,27 @@ Where `dataset_id` is a string identifier for each dataset.
 Not all fields are available when processing fails:
 
 ### Always Available
-- `Success`: Always present
-- `Eig Converged`: Always present if eigendecomposition was attempted
+These fields are set before or right after the eigendecomposition, so they are present for every processed chromosome:
+- `Success`, `Eig Converged`
+- `cutoff`, `include_bool`, `deg`, `OE_normed_diag`
 
 ### Available on Success
 When `Success == True`, all fields are populated.
 
 ### Available on Convergence Failure
-When `Eig Converged == False`:
-- `cutoff`: Available
-- `deg`: Available
-- All other fields: May not be present
+When `Eig Converged == False` (`Success` is False):
+- The always-available fields above
+- `eigvals`, `eigenvects`: Not available
+- Compartment results (`assigned_AB_compartment`, `selected_eig_idx`, `modified_inter_eigval_score`, `unmodified_inter_AB_score`): Not available
 
 ### Available on Eigenvector Selection Failure
-When eigendecomposition succeeds but no valid eigenvector is found:
-- `Eig Converged`: True
-- `Success`: False
+When eigendecomposition succeeds but no valid eigenvector is found (`Eig Converged` is True, `Success` is False):
+- The always-available fields above
 - `eigvals`, `eigenvects`: Available
-- `cutoff`, `deg`: Available
 - Compartment results: Not available
 
 ## Notes
 
 1. **Array Lengths**:
    - `assigned_AB_compartment`, `include_bool`: Length = total number of bins
-   - `eigvects`, `deg`, `OE_normed_diag`: Length = number of included bins after filtering
+   - `eigenvects` (each row), `deg`, `OE_normed_diag`: Length = number of included bins after filtering
